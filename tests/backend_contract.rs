@@ -784,6 +784,77 @@ fn scope_filter_selects_scoped_and_scope_less_entries(shelf: &mut OpenShelf) {
     shelf.backend.delete_statement(&link).unwrap();
 }
 
+/// `Content`'s doc calls `""` the global scope, but the *filter* semantics of
+/// `scope = Some("")` are not defined anywhere: the model only decides that an entry
+/// with no scopes at all is global. What must hold is that the two backends answer the
+/// same question the same way, so this test pins the returned key sets rather than a
+/// meaning — it runs through [`contract`], which the postgres-side test reuses, so a
+/// divergence in either backend fails here.
+///
+/// The empty string is compared like any other scope label: it is neither a wildcard
+/// (querying `""` does not turn the filter off) nor a synonym for "global" on the entry
+/// side (declaring `""` does not make an entry eligible for other scopes).
+fn empty_scope_string_selects_the_same_keys_on_both_backends(shelf: &mut OpenShelf) {
+    shelf
+        .backend
+        .insert_knowledge("scope-empty-bare", &Content::new("emptyscopeprobe global"))
+        .unwrap();
+    shelf
+        .backend
+        .insert_knowledge(
+            "scope-empty-other",
+            &Content::new("emptyscopeprobe other").with_scopes(vec!["proj-other".into()]),
+        )
+        .unwrap();
+
+    // (a) With no entry declaring the empty string, `""` selects exactly the global
+    // entries — the same set an ordinary, never-declared scope selects. It is not a
+    // wildcard: the entry filed under another scope stays out of both.
+    assert_eq!(
+        fts_keys(shelf, "emptyscopeprobe", Some("")),
+        ["scope-empty-bare"],
+        "an empty scope is matched as a literal, not as 'no filter'"
+    );
+    assert_eq!(
+        fts_keys(shelf, "emptyscopeprobe", Some("")),
+        fts_keys(shelf, "emptyscopeprobe", Some("some-proj")),
+        "an empty scope and an undeclared ordinary scope select the same set"
+    );
+
+    // (b) An entry that declares `""` is a hit for `""` and for no other scope, so the
+    // empty string is stored and compared as a plain value. Both backends must agree
+    // on both directions: adding it must not widen the `some-proj` result.
+    shelf
+        .backend
+        .insert_knowledge(
+            "scope-empty-declared",
+            &Content::new("emptyscopeprobe declared").with_scopes(vec![String::new()]),
+        )
+        .unwrap();
+    let mut empty_scope_hits = vec![
+        "scope-empty-bare".to_string(),
+        "scope-empty-declared".to_string(),
+    ];
+    empty_scope_hits.sort();
+    assert_eq!(
+        fts_keys(shelf, "emptyscopeprobe", Some("")),
+        empty_scope_hits,
+        "a declared empty scope is a hit for the empty filter"
+    );
+    assert_eq!(
+        fts_keys(shelf, "emptyscopeprobe", Some("some-proj")),
+        ["scope-empty-bare"],
+        "declaring the empty scope does not make an entry global"
+    );
+
+    shelf.backend.delete_knowledge("scope-empty-bare").unwrap();
+    shelf.backend.delete_knowledge("scope-empty-other").unwrap();
+    shelf
+        .backend
+        .delete_knowledge("scope-empty-declared")
+        .unwrap();
+}
+
 fn contract(shelf: &mut OpenShelf) {
     entries_the_shelf_does_not_embed(shelf);
     let initial = Content::new(r#"{"n":12,"mixed":[1,"rust",null],"nested":{"x":true}}"#)
@@ -1086,6 +1157,7 @@ fn contract(shelf: &mut OpenShelf) {
             .is_empty()
     );
     scope_filter_selects_scoped_and_scope_less_entries(shelf);
+    empty_scope_string_selects_the_same_keys_on_both_backends(shelf);
 }
 #[test]
 fn sqlite_shared_contract() {
