@@ -428,6 +428,7 @@ pub(super) fn query_opts_to_search_opts(opts: &QueryOpts, target: QueryTarget) -
             .or_else(|| Some(target.table_name().to_string())),
         limit: opts.limit,
         offset: opts.offset,
+        scope: None,
     }
 }
 

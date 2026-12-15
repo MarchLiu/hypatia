@@ -117,12 +117,15 @@ fn default_shelf_dir() -> std::path::PathBuf {
         .join("default")
 }
 
-fn copy_dir_all(src: impl AsRef<std::path::Path>, dst: impl AsRef<std::path::Path>) -> std::io::Result<()> {
+fn copy_dir_all(
+    src: impl AsRef<std::path::Path>,
+    dst: impl AsRef<std::path::Path>,
+) -> std::io::Result<()> {
     std::fs::create_dir_all(&dst)?;
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
         let file_type = entry.file_type()?;
-        
+
         let src_path = entry.path();
         let dst_path = dst.as_ref().join(entry.file_name());
 
@@ -137,17 +140,32 @@ fn copy_dir_all(src: impl AsRef<std::path::Path>, dst: impl AsRef<std::path::Pat
 
 fn setup_model_files(shelf_path: &std::path::Path) -> bool {
     let src_dir = default_shelf_dir();
-    let hypatia_home_dir = src_dir.parent().unwrap_or(&std::path::Path::new("")).to_path_buf();
-    let home_dir = hypatia_home_dir.parent().unwrap_or(&std::path::Path::new("")).to_path_buf();
+    let hypatia_home_dir = src_dir
+        .parent()
+        .unwrap_or(&std::path::Path::new(""))
+        .to_path_buf();
+    let home_dir = hypatia_home_dir
+        .parent()
+        .unwrap_or(&std::path::Path::new(""))
+        .to_path_buf();
     let shelf_manager = ShelfManager::with_home(home_dir).expect("create shelf manager");
-    let default_shelf: &hypatia::storage::OpenShelf = shelf_manager.get("default").expect("get default shelf");
-    if ! default_shelf.settings.embedding.local_files_exist() {
+    let default_shelf: &hypatia::storage::OpenShelf =
+        shelf_manager.get("default").expect("get default shelf");
+    if !default_shelf.settings.embedding.local_files_exist() {
         return false;
     }
     let model_src = default_shelf.settings.embedding.local.model_path.clone();
-    let model_src_parent = model_src.parent().unwrap_or(&std::path::Path::new("")).to_path_buf();
+    let model_src_parent = model_src
+        .parent()
+        .unwrap_or(&std::path::Path::new(""))
+        .to_path_buf();
     let model_inventory_dir = hypatia_home_dir.join("models");
-    let tokenizer_src = default_shelf.settings.embedding.local.tokenizer_path.clone();
+    let tokenizer_src = default_shelf
+        .settings
+        .embedding
+        .local
+        .tokenizer_path
+        .clone();
     // Ensure shelf directory exists before copying
     if std::fs::create_dir_all(shelf_path).is_err() {
         return false;
@@ -193,7 +211,6 @@ fn setup_model_files(shelf_path: &std::path::Path) -> bool {
             }
         }
     }
-
 
     // Copy shelf.toml if it exists (for embedding config: dimensions, pooling strategy, etc.)
     let shelf_toml_src = src_dir.join("shelf.toml");
@@ -456,6 +473,7 @@ fn run_locomo_benchmark() {
                 catalog: Some("knowledge".to_string()),
                 limit: 10,
                 offset: 0,
+                scope: None,
             };
 
             let (fts_top_keys, fts_r1, fts_r5, fts_r10, fts_lat) = {
@@ -487,6 +505,7 @@ fn run_locomo_benchmark() {
                     catalog: None,
                     limit: 10,
                     offset: 0,
+                    scope: None,
                 };
                 let t = Instant::now();
                 match shelf.execute_similar(&qa.question, &vec_opts, QueryTarget::Knowledge) {

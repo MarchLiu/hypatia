@@ -691,6 +691,99 @@ fn entries_the_shelf_does_not_embed(shelf: &mut OpenShelf) {
     shelf.backend.delete_statement(&link).unwrap();
 }
 
+/// Keys of the FTS hits for `query` under the engine-level `scope` filter,
+/// sorted so a test need not depend on rank order.
+fn fts_keys(shelf: &OpenShelf, query: &str, scope: Option<&str>) -> Vec<String> {
+    let opts = SearchOpts {
+        scope: scope.map(str::to_string),
+        ..SearchOpts::default()
+    };
+    let mut keys: Vec<String> = shelf
+        .execute_search(query, &opts)
+        .unwrap()
+        .rows
+        .iter()
+        .map(|row| row["key"].as_str().unwrap().to_string())
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// The scope filter runs in the FTS SQL on both backends: a hit is kept when it
+/// carries the requested scope or carries no scopes at all (a scope-less entry is
+/// global), and dropped when it is filed under another scope. Both catalogs go
+/// through the same clause, so a statement is covered next to knowledge.
+fn scope_filter_selects_scoped_and_scope_less_entries(shelf: &mut OpenShelf) {
+    shelf
+        .backend
+        .insert_knowledge(
+            "scope-inside",
+            &Content::new("scopeprobe inside").with_scopes(vec!["proj-scope".into()]),
+        )
+        .unwrap();
+    shelf
+        .backend
+        .insert_knowledge("scope-bare", &Content::new("scopeprobe global"))
+        .unwrap();
+    shelf
+        .backend
+        .insert_knowledge(
+            "scope-outside",
+            &Content::new("scopeprobe outside").with_scopes(vec!["proj-other".into()]),
+        )
+        .unwrap();
+    let link = StatementKey::new("scope", "relatesTo", "target");
+    shelf
+        .backend
+        .insert_statement(
+            &link,
+            &Content::new("scopeprobe edge").with_scopes(vec!["proj-scope".into()]),
+            None,
+            None,
+        )
+        .unwrap();
+
+    // (a) entries carrying the requested scope are hits, in both catalogs; the
+    // scope-less entry is eligible too, and the other scope's entry stays out.
+    let mut in_scope = vec![
+        "scope-bare".to_string(),
+        "scope-inside".to_string(),
+        link.to_csv_key(),
+    ];
+    in_scope.sort();
+    assert_eq!(
+        fts_keys(shelf, "scopeprobe", Some("proj-scope")),
+        in_scope,
+        "the requested scope matches and another scope's entry does not"
+    );
+    // (b) an entry with no scopes at all is global, so it matches any scope —
+    // including one it never declares — while the declared-scope entries stay out.
+    assert_eq!(
+        fts_keys(shelf, "scopeprobe", Some("proj-absent")),
+        ["scope-bare"],
+        "a scope-less entry is global"
+    );
+    assert_eq!(
+        fts_keys(shelf, "scopeprobe", Some("proj-other")),
+        ["scope-bare", "scope-outside"],
+        "the other scope's entry matches its own scope and never another's"
+    );
+    // (c) the filter is opt-in: without a scope every hit comes back.
+    let mut all = vec![
+        "scope-bare".to_string(),
+        "scope-inside".to_string(),
+        "scope-outside".to_string(),
+        link.to_csv_key(),
+    ];
+    all.sort();
+    assert_eq!(fts_keys(shelf, "scopeprobe", None), all);
+
+    shelf.backend.delete_knowledge("scope-inside").unwrap();
+    shelf.backend.delete_knowledge("scope-bare").unwrap();
+    shelf.backend.delete_knowledge("scope-outside").unwrap();
+    shelf.backend.delete_statement(&link).unwrap();
+}
+
 fn contract(shelf: &mut OpenShelf) {
     entries_the_shelf_does_not_embed(shelf);
     let initial = Content::new(r#"{"n":12,"mixed":[1,"rust",null],"nested":{"x":true}}"#)
@@ -992,6 +1085,7 @@ fn contract(shelf: &mut OpenShelf) {
             .unwrap()
             .is_empty()
     );
+    scope_filter_selects_scoped_and_scope_less_entries(shelf);
 }
 #[test]
 fn sqlite_shared_contract() {

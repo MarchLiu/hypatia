@@ -1548,6 +1548,17 @@ impl SqliteStore {
             return Ok(vec![]);
         }
         let catalog_filter = opts.catalog.as_deref();
+        // Both optional filters are always present as `?N IS NULL OR ...`, so
+        // the statement keeps one parameter count whether or not they are set:
+        // rusqlite rejects a bind whose count does not match the placeholders,
+        // and an omitted `?5` used to leave every default search failing.
+        //
+        // Engine-level scope filter: an entry matches when it carries the scope
+        // or carries no scopes at all (scope-less entries are global). Scope
+        // postings live in `json_index` under the `scopes` path; a scope-less
+        // entry has none (JSON-null walks never reach the table). Filtering in
+        // the SQL keeps LIMIT/OFFSET correct — the hook no longer needs to
+        // over-fetch and post-filter.
         // docs no longer stores a content copy: JOIN the source tables.
         let sql = format!(
             "SELECT d.id, d.catalog, d.key, {BM25_WEIGHTS} AS rank, \
@@ -1556,13 +1567,14 @@ impl SqliteStore {
              JOIN docs_fts f ON d.id = f.rowid \
              LEFT JOIN knowledge k ON d.catalog = 'knowledge' AND k.name = d.key \
              LEFT JOIN statement s ON d.catalog = 'statement' AND s.triple = d.key \
-             WHERE docs_fts MATCH ?1 {} \
+             WHERE docs_fts MATCH ?1 \
+               AND (?4 IS NULL OR d.catalog = ?4) \
+               AND (?5 IS NULL OR \
+                    NOT EXISTS (SELECT 1 FROM json_index js \
+                        WHERE js.doc_id = d.id AND js.path = 'scopes') \
+                    OR EXISTS (SELECT 1 FROM json_index js \
+                        WHERE js.doc_id = d.id AND js.path = 'scopes' AND js.value = ?5)) \
              ORDER BY rank LIMIT ?2 OFFSET ?3",
-            if catalog_filter.is_some() {
-                "AND d.catalog = ?4"
-            } else {
-                ""
-            }
         );
         let mut stmt = self.conn.prepare(&sql).map_err(StorageError::from)?;
         let map_row = |row: &rusqlite::Row| -> rusqlite::Result<FtsResult> {
@@ -1574,18 +1586,19 @@ impl SqliteStore {
                 content: row.get(4)?,
             })
         };
-        let rows: Vec<rusqlite::Result<FtsResult>> = if let Some(cat) = catalog_filter {
-            stmt.query_map(
-                rusqlite::params![query, opts.limit, opts.offset, cat],
+        let rows: Vec<rusqlite::Result<FtsResult>> = stmt
+            .query_map(
+                rusqlite::params![
+                    query,
+                    opts.limit,
+                    opts.offset,
+                    catalog_filter,
+                    opts.scope.as_deref()
+                ],
                 map_row,
             )
             .map_err(StorageError::from)?
-            .collect()
-        } else {
-            stmt.query_map(rusqlite::params![query, opts.limit, opts.offset], map_row)
-                .map_err(StorageError::from)?
-                .collect()
-        };
+            .collect();
         let mut result = Vec::new();
         for row in rows {
             result.push(row.map_err(StorageError::from)?);
@@ -2136,7 +2149,7 @@ mod tests {
 
         let opts = SearchOpts {
             catalog: Some("knowledge".to_string()),
-            ..Default::default()
+            ..SearchOpts::default()
         };
         let results = store.search("programming", &opts).unwrap();
         assert_eq!(results.len(), 1);

@@ -262,6 +262,7 @@ impl Lab {
             catalog: None,
             offset: 0,
             limit,
+            scope: None,
         };
 
         match target {

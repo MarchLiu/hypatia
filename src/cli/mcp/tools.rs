@@ -612,8 +612,8 @@ fn model_list(lab: &mut Lab, args: Value) -> ToolResult {
 fn model_attach(lab: &mut Lab, args: Value) -> ToolResult {
     let args: ModelAttachArgs = parse(args)?;
     let shelf = shelf_name(args.shelf);
-    let outcome = crate::cli::model_admin::attach(lab, &shelf, &args.name)
-        .map_err(|e| e.to_string())?;
+    let outcome =
+        crate::cli::model_admin::attach(lab, &shelf, &args.name).map_err(|e| e.to_string())?;
     let mut out = json!({
         "shelf": shelf,
         "model": args.name,
@@ -640,7 +640,8 @@ fn model_attach(lab: &mut Lab, args: Value) -> ToolResult {
     Ok(out)
 }
 
-fn shelf_status(lab: &mut Lab, args: Value) -> ToolResult {    let args: ShelfArgs = parse(args)?;
+fn shelf_status(lab: &mut Lab, args: Value) -> ToolResult {
+    let args: ShelfArgs = parse(args)?;
     // Reports the debt as it stands, so no overdue flush runs first.
     super::resources::status_json(lab, &shelf_name(args.shelf)).map_err(|e| e.to_string())
 }
@@ -667,6 +668,7 @@ fn search(lab: &mut Lab, args: Value) -> ToolResult {
         catalog: args.catalog,
         limit,
         offset,
+        scope: None,
     };
     Ok(rows(
         lab.search(&shelf, &args.query, opts)

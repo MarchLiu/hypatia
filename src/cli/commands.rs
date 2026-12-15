@@ -168,6 +168,9 @@ enum Commands {
         limit: i64,
         #[arg(long, default_value_t = 0)]
         offset: i64,
+        /// Only entries carrying this scope; scope-less entries are global and stay eligible
+        #[arg(long)]
+        scope: Option<String>,
         #[arg(short, long, default_value = "default")]
         shelf: String,
     },
@@ -590,12 +593,14 @@ fn execute_command(lab: &mut Lab, cmd: Commands) -> crate::error::Result<ExitCod
             catalog,
             limit,
             offset,
+            scope,
             shelf,
         } => {
             let opts = SearchOpts {
                 catalog: catalog.as_opt(),
                 limit,
                 offset,
+                scope,
             };
             let result = lab.search(&shelf, &query, opts)?;
             print_result(&result);

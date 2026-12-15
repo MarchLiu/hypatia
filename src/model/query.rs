@@ -22,6 +22,10 @@ pub struct SearchOpts {
     pub catalog: Option<String>,
     pub offset: i64,
     pub limit: i64,
+    /// Restrict FTS hits to entries carrying this scope; entries with no
+    /// scopes at all are global and stay eligible (mirrors the hook-side
+    /// "scope-less entries are global" rule).
+    pub scope: Option<String>,
 }
 
 impl Default for SearchOpts {
@@ -30,6 +34,7 @@ impl Default for SearchOpts {
             catalog: None,
             offset: 0,
             limit: 100,
+            scope: None,
         }
     }
 }

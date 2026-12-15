@@ -138,6 +138,7 @@ fn run_benchmark() {
             catalog: Some("knowledge".to_string()),
             limit: 10,
             offset: 0,
+            scope: None,
         };
         let result = match shelf.execute_search(&query.query, &opts) {
             Ok(r) => r,
@@ -196,6 +197,7 @@ fn run_benchmark() {
             catalog: None,
             limit: 10,
             offset: 0,
+            scope: None,
         };
         let t = Instant::now();
         match shelf.execute_search(&query.query, &opts) {
