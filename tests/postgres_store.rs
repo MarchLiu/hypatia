@@ -970,11 +970,10 @@ fn legacy_not_summaried_alias_executes_on_the_postgres_path() {
         keys
     };
 
-    let legacy = hypatia::engine::Evaluator::execute(
-        &json!(["$not-summaried", "message"]),
-        &shelf,
-    )
-    .expect("the alias kept for backward compatibility must stay accepted on the postgres path");
+    let legacy = hypatia::engine::Evaluator::execute(&json!(["$not-summaried", "message"]), &shelf)
+        .expect(
+            "the alias kept for backward compatibility must stay accepted on the postgres path",
+        );
     let current =
         hypatia::engine::Evaluator::execute(&json!(["$not-summarised", "message"]), &shelf)
             .unwrap();

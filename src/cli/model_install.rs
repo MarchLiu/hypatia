@@ -24,6 +24,10 @@ pub(crate) fn run(lab: &mut Lab, name: &str, shelf: &str, revision: &str) -> Res
             "{name} changed since it was last installed, so vectors embedded with the earlier files no longer match: run `hypatia backfill --reembed -s <shelf>` for each shelf that uses it."
         );
     }
-    super::model_admin::print_attach(shelf, &name, &super::model_admin::attach(lab, shelf, &name)?);
+    super::model_admin::print_attach(
+        shelf,
+        &name,
+        &super::model_admin::attach(lab, shelf, &name)?,
+    );
     Ok(())
 }

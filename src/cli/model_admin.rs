@@ -183,12 +183,7 @@ fn references_model(config: &Path, model: &str, model_dir: &Path) -> bool {
 /// it unless `force`. With `--force`, the listed shelves keep their stored vectors
 /// (still searchable) but can embed nothing new until they are pointed at another model.
 /// Returns the deleted directory.
-pub(crate) fn remove(
-    lab: &Lab,
-    name: &str,
-    force: bool,
-    models_dir: &Path,
-) -> Result<PathBuf> {
+pub(crate) fn remove(lab: &Lab, name: &str, force: bool, models_dir: &Path) -> Result<PathBuf> {
     let dir = models_dir.join(name);
     if !dir.exists() && !dir.is_symlink() {
         return Err(HypatiaError::Embedding(format!(
@@ -291,10 +286,7 @@ mod tests {
     fn remove_refuses_referenced_models_and_force_overrides() {
         let mut h = home();
         let dir = tempfile::tempdir().unwrap();
-        write_shelf_config(
-            &dir.path().join("user"),
-            "[embedding]\nmodel = 'org/m'\n",
-        );
+        write_shelf_config(&dir.path().join("user"), "[embedding]\nmodel = 'org/m'\n");
         h.manager
             .connect(&dir.path().join("user"), Some("user"))
             .unwrap();

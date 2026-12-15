@@ -569,8 +569,7 @@ fn comparison_op(
         // ISO `T`-separated bound value matches the space-separated stored
         // shape. Malformed literals are rejected before they reach SQL.
         if crate::engine::timecmp::is_time_column(&field) {
-            if let Some(normalized) =
-                crate::engine::timecmp::normalize_time_value(&field, &value)?
+            if let Some(normalized) = crate::engine::timecmp::normalize_time_value(&field, &value)?
             {
                 return Ok(OperatorResult::SqlCondition {
                     fragment: format!(
