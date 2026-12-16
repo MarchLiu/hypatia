@@ -1231,8 +1231,9 @@ CREATE INDEX statement_pending_clock_idx ON {statement}(content_version) WHERE e
             .join(" ");
         // PG weights are D,C,B,A and in [0,1]. Preserve 1:3:5:10 and lower-is-better.
         // Engine-level scope filter, mirroring the SQLite backend: an entry
-        // matches when it carries the scope or carries no scopes at all
-        // (scope-less entries are global).
+        // matches when it carries the scope, declares the global scope `""`, or
+        // carries no scopes at all (scope-less entries are global too). A global
+        // entry (scope-less or carrying `""`) is eligible for every scope filter.
         //
         // The clause is a CASE rather than an OR chain on purpose: `a OR b OR c`
         // leaves the evaluation order to the planner, and `jsonb_array_length`
@@ -1243,7 +1244,7 @@ CREATE INDEX statement_pending_clock_idx ON {statement}(content_version) WHERE e
         // — absent key, JSON null, non-array — is global, which is what the old
         // short-circuit intended.
         let sql = format!(
-            "SELECT d.id,d.catalog,d.key,COALESCE(k.content,s.content)::text AS content,-ts_rank(ARRAY[0.1,0.3,0.5,1.0]::real[],d.search_vector,q.query)::double precision AS rank FROM {docs} d CROSS JOIN websearch_to_tsquery('pg_catalog.simple'::regconfig,$1) AS q(query) LEFT JOIN {knowledge} k ON d.catalog='knowledge' AND k.name=d.key LEFT JOIN {statement} s ON d.catalog='statement' AND s.triple=d.key WHERE d.search_vector @@ q.query AND ($2::text IS NULL OR d.catalog=$2) AND ($5::text IS NULL OR CASE WHEN jsonb_typeof((COALESCE(k.content,s.content)->'scopes')) = 'array' THEN (jsonb_array_length((COALESCE(k.content,s.content)->'scopes')) = 0 OR (COALESCE(k.content,s.content)->'scopes') @> to_jsonb($5::text)) ELSE TRUE END) ORDER BY rank,d.id LIMIT $3 OFFSET $4",
+            "SELECT d.id,d.catalog,d.key,COALESCE(k.content,s.content)::text AS content,-ts_rank(ARRAY[0.1,0.3,0.5,1.0]::real[],d.search_vector,q.query)::double precision AS rank FROM {docs} d CROSS JOIN websearch_to_tsquery('pg_catalog.simple'::regconfig,$1) AS q(query) LEFT JOIN {knowledge} k ON d.catalog='knowledge' AND k.name=d.key LEFT JOIN {statement} s ON d.catalog='statement' AND s.triple=d.key WHERE d.search_vector @@ q.query AND ($2::text IS NULL OR d.catalog=$2) AND ($5::text IS NULL OR CASE WHEN jsonb_typeof((COALESCE(k.content,s.content)->'scopes')) = 'array' THEN (jsonb_array_length((COALESCE(k.content,s.content)->'scopes')) = 0 OR (COALESCE(k.content,s.content)->'scopes') @> to_jsonb($5::text) OR (COALESCE(k.content,s.content)->'scopes') @> '[\"\"]'::jsonb) ELSE TRUE END) ORDER BY rank,d.id LIMIT $3 OFFSET $4",
             docs = self.table("docs"),
             knowledge = self.table("knowledge"),
             statement = self.table("statement")

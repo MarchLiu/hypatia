@@ -784,16 +784,14 @@ fn scope_filter_selects_scoped_and_scope_less_entries(shelf: &mut OpenShelf) {
     shelf.backend.delete_statement(&link).unwrap();
 }
 
-/// `Content`'s doc calls `""` the global scope, but the *filter* semantics of
-/// `scope = Some("")` are not defined anywhere: the model only decides that an entry
-/// with no scopes at all is global. What must hold is that the two backends answer the
-/// same question the same way, so this test pins the returned key sets rather than a
-/// meaning — it runs through [`contract`], which the postgres-side test reuses, so a
-/// divergence in either backend fails here.
+/// `Content`'s doc calls `""` the global scope, and the filter honours that on
+/// both sides. An entry declaring `""` is global, exactly like a scope-less
+/// entry: it is eligible for every scope filter. Querying `scope = Some("")`
+/// likewise selects the global entries (scope-less or declaring `""`), not all
+/// entries — the empty string is the global label, not a wildcard.
 ///
-/// The empty string is compared like any other scope label: it is neither a wildcard
-/// (querying `""` does not turn the filter off) nor a synonym for "global" on the entry
-/// side (declaring `""` does not make an entry eligible for other scopes).
+/// It runs through [`contract`], which the postgres-side test reuses, so a
+/// divergence in either backend fails here.
 fn empty_scope_string_selects_the_same_keys_on_both_backends(shelf: &mut OpenShelf) {
     shelf
         .backend
@@ -813,7 +811,7 @@ fn empty_scope_string_selects_the_same_keys_on_both_backends(shelf: &mut OpenShe
     assert_eq!(
         fts_keys(shelf, "emptyscopeprobe", Some("")),
         ["scope-empty-bare"],
-        "an empty scope is matched as a literal, not as 'no filter'"
+        "an empty scope selects global entries, not every entry"
     );
     assert_eq!(
         fts_keys(shelf, "emptyscopeprobe", Some("")),
@@ -821,9 +819,9 @@ fn empty_scope_string_selects_the_same_keys_on_both_backends(shelf: &mut OpenShe
         "an empty scope and an undeclared ordinary scope select the same set"
     );
 
-    // (b) An entry that declares `""` is a hit for `""` and for no other scope, so the
-    // empty string is stored and compared as a plain value. Both backends must agree
-    // on both directions: adding it must not widen the `some-proj` result.
+    // (b) An entry that declares `""` is global: a hit for `""` and for every other
+    // scope filter, just like a scope-less entry. Declaring `""` does not make it a
+    // literal only matched by `""`; both backends must agree on both directions.
     shelf
         .backend
         .insert_knowledge(
@@ -839,12 +837,17 @@ fn empty_scope_string_selects_the_same_keys_on_both_backends(shelf: &mut OpenShe
     assert_eq!(
         fts_keys(shelf, "emptyscopeprobe", Some("")),
         empty_scope_hits,
-        "a declared empty scope is a hit for the empty filter"
+        "a declared global scope is a hit for the empty filter"
     );
     assert_eq!(
         fts_keys(shelf, "emptyscopeprobe", Some("some-proj")),
-        ["scope-empty-bare"],
-        "declaring the empty scope does not make an entry global"
+        ["scope-empty-bare", "scope-empty-declared"],
+        "declaring the empty scope makes an entry global, eligible for other scopes"
+    );
+    assert_eq!(
+        fts_keys(shelf, "emptyscopeprobe", Some("proj-other")),
+        ["scope-empty-bare", "scope-empty-declared", "scope-empty-other"],
+        "the other scope's own entry and the global entries match it"
     );
 
     shelf.backend.delete_knowledge("scope-empty-bare").unwrap();

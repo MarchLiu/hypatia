@@ -168,7 +168,7 @@ enum Commands {
         limit: i64,
         #[arg(long, default_value_t = 0)]
         offset: i64,
-        /// Only entries carrying this scope; scope-less entries are global and stay eligible
+        /// Only entries carrying this scope; scope-less entries and entries declaring the global scope "" stay eligible
         #[arg(long)]
         scope: Option<String>,
         #[arg(short, long, default_value = "default")]

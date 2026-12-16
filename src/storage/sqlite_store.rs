@@ -1553,12 +1553,13 @@ impl SqliteStore {
         // rusqlite rejects a bind whose count does not match the placeholders,
         // and an omitted `?5` used to leave every default search failing.
         //
-        // Engine-level scope filter: an entry matches when it carries the scope
-        // or carries no scopes at all (scope-less entries are global). Scope
-        // postings live in `json_index` under the `scopes` path; a scope-less
-        // entry has none (JSON-null walks never reach the table). Filtering in
-        // the SQL keeps LIMIT/OFFSET correct — the hook no longer needs to
-        // over-fetch and post-filter.
+        // Engine-level scope filter: an entry matches when it carries the scope,
+        // declares the global scope `""`, or carries no scopes at all (scope-less
+        // entries are global too). A global entry (scope-less or carrying `""`)
+        // is eligible for every scope filter. Scope postings live in `json_index`
+        // under the `scopes` path; a scope-less entry has none (JSON-null walks
+        // never reach the table). Filtering in the SQL keeps LIMIT/OFFSET
+        // correct — the hook no longer needs to over-fetch and post-filter.
         // docs no longer stores a content copy: JOIN the source tables.
         let sql = format!(
             "SELECT d.id, d.catalog, d.key, {BM25_WEIGHTS} AS rank, \
@@ -1573,7 +1574,9 @@ impl SqliteStore {
                     NOT EXISTS (SELECT 1 FROM json_index js \
                         WHERE js.doc_id = d.id AND js.path = 'scopes') \
                     OR EXISTS (SELECT 1 FROM json_index js \
-                        WHERE js.doc_id = d.id AND js.path = 'scopes' AND js.value = ?5)) \
+                        WHERE js.doc_id = d.id AND js.path = 'scopes' AND js.value = ?5) \
+                    OR EXISTS (SELECT 1 FROM json_index js \
+                        WHERE js.doc_id = d.id AND js.path = 'scopes' AND js.value = '')) \
              ORDER BY rank LIMIT ?2 OFFSET ?3",
         );
         let mut stmt = self.conn.prepare(&sql).map_err(StorageError::from)?;

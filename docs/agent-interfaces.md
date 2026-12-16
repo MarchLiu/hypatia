@@ -48,7 +48,7 @@
 
 **scope / tag 枚举。** `scope_list`、`scope_exists`、`tag_list`、`tag_exists`，CLI 对应 `hypatia scope|tag list|exists`。scopes 与 tags 由写入方自己填，拼错不报错，只是此后按该值的召回全部落空；agent 手里没有 jq，把整个 shelf 拉出来去重的代价对一个记忆系统是自毁式的。两者都覆盖 knowledge 与 statement，计数按条目而非出现次数。
 
-全局 scope 存的是空字符串。MCP 原样返回 `""`；CLI 默认打印为 `(global)`，那是给终端看的标签而不是值——要拿回原值用 `--json`，`exists` 则打印带引号的原值。真有条目把 scope 取名叫 `(global)` 时，两者在默认输出里长得一样，这正是 `--json` 存在的理由。
+全局 scope 存的是空字符串。MCP 原样返回 `""`；CLI 默认打印为 `(global)`，那是给终端看的标签而不是值——要拿回原值用 `--json`，`exists` 则打印带引号的原值。真有条目把 scope 取名叫 `(global)` 时，两者在默认输出里长得一样，这正是 `--json` 存在的理由。FTS 的 `scope` 过滤把声明了 `""` 的条目视作全局条目，与没有声明任何 scope 的条目一样，对所有 scope 过滤都可见。
 
 枚举只认「条目自己声明的数组元素」。完全没声明 scopes 的条目不算在全局 scope 里：SQLite 上它根本没有 `scopes` posting（`json_index` 是 WITHOUT ROWID，`array_index` 在主键里因而隐式 NOT NULL，JSON null 那条占位 posting 在 `INSERT OR IGNORE` 时被丢掉），枚举与 `["$contains", "scopes", ""]` 的答案一致。PostgreSQL 上 `membership_tokens` 保留了 null token，`$contains` 会把这类条目也捞出来，枚举则按 `content` 里该字段是不是数组来判定，因此与 SQLite 一致。这条过滤侧的后端差异先于本功能存在，应当单独处理。
 

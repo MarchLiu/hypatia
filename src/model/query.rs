@@ -23,8 +23,9 @@ pub struct SearchOpts {
     pub offset: i64,
     pub limit: i64,
     /// Restrict FTS hits to entries carrying this scope; entries with no
-    /// scopes at all are global and stay eligible (mirrors the hook-side
-    /// "scope-less entries are global" rule).
+    /// scopes at all, or declaring the global scope `""`, are global and
+    /// stay eligible (mirrors the hook-side "scope-less entries are global"
+    /// rule, with `""` as the documented global scope label).
     pub scope: Option<String>,
 }
 
