@@ -31,7 +31,7 @@ jobs:
       matrix:
         include:
           - target: aarch64-apple-darwin
-            runner: macos-14
+            runner: macos-15
           # Built on Ubuntu 24.04: ort's prebuilt ONNX Runtime needs glibc 2.38+, so
           # the release baseline moves to it (22.04 users need the previous release).
           - target: x86_64-unknown-linux-gnu
